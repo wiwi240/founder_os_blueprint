@@ -1,0 +1,95 @@
+{
+  "name": "Founder OS - Agent Router",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-router",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "request",
+              "value": "Le prospect demande un devis rapide pour son site vitrine et veut une reponse email courte."
+            }
+          ]
+        }
+      },
+      "id": "sample-request",
+      "name": "Sample Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = String($json.request || '').toLowerCase();\nlet agent = 'code-produit';\nlet skill = 'docs/skills/product-brief.md';\nlet approval = false;\n\nif (request.includes('seo') || request.includes('google') || request.includes('referencement')) {\n  agent = 'seo-marche';\n  skill = 'docs/skills/seo-research.md';\n}\nif (request.includes('prospect') || request.includes('lead') || request.includes('cible')) {\n  agent = 'prospection';\n  skill = 'docs/skills/prospecting.md';\n}\nif (request.includes('mail') || request.includes('email') || request.includes('reponse')) {\n  agent = 'mail-sales';\n  skill = 'docs/skills/sales-copy.md';\n}\nif (request.includes('devis') || request.includes('facture') || request.includes('paiement')) {\n  agent = 'admin-compta';\n  skill = 'docs/skills/admin-sandbox.md';\n  approval = true;\n}\nif (request.includes('apprendre') || request.includes('priorite') || request.includes('semaine')) {\n  agent = 'coach-apprentissage';\n  skill = 'docs/skills/learning-coach.md';\n}\n\nreturn [{ json: {\n  request: $json.request,\n  agent_recommande: agent,\n  skill_recommande: skill,\n  validation_requise: approval,\n  prochaine_action: 'Executer l agent recommande avec le format d entree approprie.'\n}}];"
+      },
+      "id": "route-request",
+      "name": "Route Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sample Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample Request": {
+      "main": [
+        [
+          {
+            "node": "Route Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "day-3-agent-router",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "founder-os-agent-router",
+  "tags": [
+    {
+      "name": "founder-os"
+    },
+    {
+      "name": "day-3"
+    },
+    {
+      "name": "routing"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "case_name": "day-3-agent-code-produit",
+    "agent": "code-produit",
+    "input": "Un menuisier veut un site simple pour montrer ses realisations et obtenir plus de demandes. Il mentionne aussi une idee de catalogue telechargeable, mais il n'a ni contenus complets ni arborescence."
+  },
+  {
+    "case_name": "day-3-agent-seo-marche",
+    "agent": "seo-marche",
+    "input": {
+      "activite": "electricien",
+      "zone": "bordeaux",
+      "site_existant": "4 pages sans page service detaillee",
+      "objectif": "mieux remonter sur des recherches locales transactionnelles"
+    }
+  },
+  {
+    "case_name": "day-3-agent-prospection",
+    "agent": "prospection",
+    "input": {
+      "icp": "artisans renovation en Ile-de-France",
+      "criteres_positifs": [
+        "site date",
+        "pas de CTA clair",
+        "aucune page service"
+      ],
+      "criteres_negatifs": [
+        "service marketing interne"
+      ]
+    }
+  },
+  {
+    "case_name": "day-3-agent-mail-sales",
+    "agent": "mail-sales",
+    "input": {
+      "context": "Le prospect demande un devis rapide pour un site vitrine 5 pages.",
+      "goal": "obtenir les informations minimales avant estimation",
+      "tone": "professional"
+    }
+  },
+  {
+    "case_name": "day-3-agent-admin-compta",
+    "agent": "admin-compta",
+    "input": {
+      "client_name": "Atelier Rive Gauche",
+      "scope": "site vitrine 5 pages",
+      "options": [
+        "blog",
+        "seo local"
+      ],
+      "status": "pre-estimation"
+    }
+  },
+  {
+    "case_name": "day-3-agent-coach-apprentissage",
+    "agent": "coach-apprentissage",
+    "input": {
+      "objectif_court_terme": "mieux lancer l'offre dans les 30 prochains jours",
+      "backlog": [
+        "SEO",
+        "vente",
+        "design",
+        "automatisation",
+        "cadrage"
+      ],
+      "blocage": "dispersion et manque de priorite claire"
+    }
+  },
+  {
+    "case_name": "day-3-agent-orchestrateur-founder-os",
+    "agent": "orchestrateur-founder-os",
+    "input": "Le prospect demande un devis rapide pour son site vitrine et veut une reponse email courte."
+  }
+]

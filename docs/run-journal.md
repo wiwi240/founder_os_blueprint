@@ -30,3 +30,43 @@ J'ai retenu `Web Studio OS` car le niveau de douleur est concret : une micro-age
 ### Decision de scope
 
 Je limite le jour 1 au blueprint. Construire de vraies integrations maintenant serait premature. Le bon choix MVP est de clarifier les roles, les permissions, les flux et les preuves attendues avant toute automatisation.
+
+## Day 3 - 2026-07-28
+
+### Travail effectue
+
+- creation de la branche locale `day-3-skills-agents`
+- creation de 6 skills dans `docs/skills/`
+- creation de 6 fiches agents dans `docs/agent-cards/`
+- ajout d'un runner local multi-agents dans `scripts/founder_os_agents.py`
+- ajout d'une suite de cas dans `evidence/cases/day-3-agent-suite.json`
+- ajout d'une simulation multi-agents explicite dans `docs/agent-simulation.md`
+- generation de 7 traces day 3 dans `evidence/runs/`
+- ajout de la matrice `docs/agent-skill-tool-matrix.md`
+- ajout d'un workflow visuel `n8n` de routage
+
+### Decision de conception
+
+Je n'ai pas presente les agents day 3 comme des integrations externes reelles.
+
+Ce serait techniquement faible et pedagogiquement mauvais. J'ai donc pousse le repo jusqu'au point defendable suivant :
+
+- execution locale reelle
+- sorties structurees
+- generation automatique des traces
+- bonus visuel versionne
+- zero mensonge sur les limites
+
+### Ce que l'exercice valide vraiment
+
+- la capacite a formaliser des roles metier reutilisables
+- la capacite a definir des entrees / sorties propres
+- la capacite a poser des garde-fous et des approvals
+- la capacite a garder une preuve par run
+- la capacite a transformer une doc d'agent en artefact executable minimal
+
+### Limites assumees
+
+- il n'y a pas encore de plateforme visuelle executee dans ce repo
+- les logiques restent simples et heuristiques
+- la prochaine marche utile est de brancher de vraies integrations, pas de documenter 20 agents de plus
