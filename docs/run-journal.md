@@ -70,3 +70,29 @@ Ce serait techniquement faible et pedagogiquement mauvais. J'ai donc pousse le r
 - il n'y a pas encore de plateforme visuelle executee dans ce repo
 - les logiques restent simples et heuristiques
 - la prochaine marche utile est de brancher de vraies integrations, pas de documenter 20 agents de plus
+
+## Day 3 Orchestrateur - 2026-07-28
+
+### Travail effectue
+
+- ajout d'une orchestration `run-orchestration` dans `scripts/founder_os_agents.py`
+- ajout de `docs/routing-rules.md`
+- ajout de `docs/orchestration-setup.md`
+- ajout de `docs/orchestrateur-founder-os-v1.md`
+- generation de `evidence/runs/day-3-orchestration.md`
+- ajout d'une boucle evaluator / optimizer simple sur `mail-sales`
+
+### Decision technique
+
+Je garde une orchestration locale et deterministe.
+
+Basculer trop tot vers un framework agentique lourd serait du theatre technique. Le bon niveau v1 est :
+
+- routing lisible
+- handoffs explicites
+- approvals visibles
+- sortie finale tracable
+
+### Risque principal
+
+Le systeme orchestre bien la structure de travail, mais pas encore la qualite metier profonde. Tant que les agents restent heuristiques, l'orchestrateur amplifie surtout la coherence de process, pas l'intelligence de fond.

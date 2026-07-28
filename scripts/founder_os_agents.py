@@ -36,6 +36,26 @@ class AgentRun:
     limites_observees: list[str]
 
 
+@dataclass(frozen=True)
+class Handoff:
+    from_agent: str
+    to_agent: str
+    contexte_transmis: dict[str, Any]
+    raison: str
+
+
+@dataclass(frozen=True)
+class OrchestrationRun:
+    demande_initiale: str
+    routing: list[dict[str, Any]]
+    agents_appeles: list[str]
+    handoffs: list[Handoff]
+    sorties_intermediaires: list[AgentRun]
+    approvals_requis: list[str]
+    synthese_finale: dict[str, Any]
+    limites: list[str]
+
+
 def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
@@ -372,7 +392,7 @@ def orchestrateur(payload: Any) -> AgentRun:
     }
     return AgentRun(
         agent="orchestrateur-founder-os",
-        skill_utilise="docs/agent-simulation.md",
+        skill_utilise="docs/routing-rules.md",
         input_data=payload,
         sortie=sortie,
         respect_du_format=all(
@@ -387,6 +407,301 @@ def orchestrateur(payload: Any) -> AgentRun:
         limites_observees=[
             "Routage par heuristiques simples.",
             "Un seul agent principal est recommande par run.",
+        ],
+    )
+
+
+def route_agents_for_request(request: str) -> list[dict[str, Any]]:
+    lowered = normalize(request)
+    routing: list[dict[str, Any]] = [
+        {
+            "agent": "code-produit",
+            "mission": "Transformer le besoin en cadrage MVP.",
+            "raison": "Toute demande de site web doit d'abord etre bornee en scope produit.",
+        },
+        {
+            "agent": "seo-marche",
+            "mission": "Identifier les quick wins SEO et les intentions de recherche.",
+            "raison": "La demande mentionne un site vitrine et plus de demandes de devis.",
+        },
+        {
+            "agent": "mail-sales",
+            "mission": "Produire un brouillon de reponse prudent pour le prospect.",
+            "raison": "Le founder doit convertir la qualification en prochain pas commercial.",
+        },
+    ]
+
+    if any(keyword in lowered for keyword in ["devis", "prix", "budget", "tarif", "delai"]):
+        routing.append(
+            {
+                "agent": "admin-compta",
+                "mission": "Encadrer la sortie de type devis ou estimation.",
+                "raison": "La demande touche a une action commerciale sensible.",
+            }
+        )
+
+    return routing
+
+
+def derive_business_context(request: str) -> dict[str, Any]:
+    lowered = normalize(request)
+    activite = "artisan"
+    if "renovation" in lowered:
+        activite = "artisan renovation"
+    elif "menuis" in lowered:
+        activite = "menuisier"
+    elif "plomb" in lowered:
+        activite = "plombier"
+
+    return {
+        "activite": activite,
+        "zone": "A verifier",
+        "objectif": "Recevoir plus de demandes de devis.",
+        "site_existant": "A verifier",
+    }
+
+
+def optimize_sales_output(run: AgentRun) -> dict[str, Any]:
+    body = str(run.sortie.get("body_markdown", ""))
+    warnings = list(run.sortie.get("warnings", []))
+    issues: list[str] = []
+    suggestions: list[str] = []
+    optimized_body = body
+
+    if "15 minutes" not in body:
+        issues.append("Le CTA n'encadre pas assez clairement la prochaine action.")
+        suggestions.append("Ajouter une proposition d'appel court de 15 minutes.")
+        optimized_body = optimized_body.rstrip(".") + ". Je peux aussi vous proposer un appel de 15 minutes."
+
+    if "priorite business" in body:
+        issues.append("La formulation reste un peu abstraite pour un prospect froid.")
+        suggestions.append("Remplacer une partie du jargon par un resultat attendu concret.")
+        optimized_body = optimized_body.replace(
+            "votre priorite business",
+            "le type de demandes que vous voulez recevoir",
+        )
+
+    if "Ne pas envoyer sans validation humaine." not in warnings:
+        issues.append("Le warning d'approbation est absent.")
+        suggestions.append("Rappeler le statut draft_only.")
+
+    score = max(70, 100 - len(issues) * 10)
+    return {
+        "score": score,
+        "issues": issues,
+        "suggestions": suggestions,
+        "optimized_body_markdown": optimized_body,
+        "optimized_subject": run.sortie.get("subject", ""),
+    }
+
+
+def build_final_synthesis(
+    demande: str,
+    routing: list[dict[str, Any]],
+    outputs: dict[str, AgentRun],
+    optimizer: dict[str, Any],
+) -> dict[str, Any]:
+    code_output = outputs["code-produit"].sortie
+    seo_output = outputs["seo-marche"].sortie
+    sales_output = outputs["mail-sales"].sortie
+    admin_output = outputs.get("admin-compta")
+
+    summary = {
+        "demande_reformulee": code_output["probleme_reformule"],
+        "agents_mobilises": [item["agent"] for item in routing],
+        "perimetre_mvp": code_output["perimetre_mvp"],
+        "priorites_seo": seo_output["quick_wins"][:2],
+        "prochaine_action_commerciale": sales_output["cta"],
+        "brouillon_sales_optimise": optimizer["optimized_body_markdown"],
+        "approval_final": [],
+    }
+
+    if admin_output is not None:
+        summary["approval_final"].append(
+            "Validation humaine requise avant toute estimation ou emission de devis."
+        )
+        summary["points_admin"] = admin_output.sortie["points_a_valider"]
+
+    if requires_human_validation(demande):
+        summary["approval_final"].append(
+            "Ne pas communiquer de prix ou delai ferme sans cadrage complementaire."
+        )
+
+    return summary
+
+
+def orchestration_markdown_trace(result: OrchestrationRun) -> str:
+    routing_lines: list[str] = []
+    for item in result.routing:
+        routing_lines.extend(
+            [
+                f"- agent : {item['agent']}",
+                f"  mission : {item['mission']}",
+                f"  raison : {item['raison']}",
+            ]
+        )
+
+    handoff_lines: list[str] = []
+    for handoff in result.handoffs:
+        handoff_lines.extend(
+            [
+                f"- from : {handoff.from_agent}",
+                f"  to : {handoff.to_agent}",
+                f"  raison : {handoff.raison}",
+                f"  contexte : {json.dumps(handoff.contexte_transmis, ensure_ascii=True)}",
+            ]
+        )
+
+    output_lines: list[str] = []
+    for run in result.sorties_intermediaires:
+        output_lines.extend(
+            [
+                f"### {run.agent}",
+                "",
+                f"Skill : `{run.skill_utilise}`",
+                "",
+                "```json",
+                json.dumps(run.sortie, ensure_ascii=True, indent=2),
+                "```",
+                "",
+            ]
+        )
+
+    approvals = "\n".join(f"- {item}" for item in result.approvals_requis) or "- aucun"
+    limits = "\n".join(f"- {item}" for item in result.limites) or "- aucune"
+
+    return "\n".join(
+        [
+            "# Day 3 Orchestration",
+            "",
+            "## Date du run",
+            "",
+            f"`{TODAY.isoformat()}`",
+            "",
+            "## Demande initiale",
+            "",
+            "```text",
+            result.demande_initiale,
+            "```",
+            "",
+            "## Routing",
+            "",
+            *routing_lines,
+            "",
+            "## Agents appeles",
+            "",
+            *[f"- {agent}" for agent in result.agents_appeles],
+            "",
+            "## Handoffs",
+            "",
+            *handoff_lines,
+            "",
+            "## Sorties intermediaires",
+            "",
+            *output_lines,
+            "## Approvals requis",
+            "",
+            approvals,
+            "",
+            "## Synthese finale",
+            "",
+            "```json",
+            json.dumps(result.synthese_finale, ensure_ascii=True, indent=2),
+            "```",
+            "",
+            "## Limites",
+            "",
+            limits,
+            "",
+        ]
+    )
+
+
+def orchestrate_prospect_request(request: str) -> OrchestrationRun:
+    routing = route_agents_for_request(request)
+    business_context = derive_business_context(request)
+    outputs: dict[str, AgentRun] = {}
+    handoffs: list[Handoff] = []
+
+    code_run = run_agent("code-produit", request)
+    outputs["code-produit"] = code_run
+
+    seo_payload = {
+        "activite": business_context["activite"],
+        "zone": business_context["zone"],
+        "site_existant": business_context["site_existant"],
+        "objectif": business_context["objectif"],
+    }
+    handoffs.append(
+        Handoff(
+            from_agent="code-produit",
+            to_agent="seo-marche",
+            contexte_transmis=seo_payload,
+            raison="Le cadrage produit alimente les hypotheses SEO.",
+        )
+    )
+    seo_run = run_agent("seo-marche", seo_payload)
+    outputs["seo-marche"] = seo_run
+
+    sales_payload = {
+        "context": (
+            "Prospect inbound pour un site vitrine. "
+            + code_run.sortie["probleme_reformule"]
+        ),
+        "goal": "obtenir les informations minimales avant estimation",
+        "tone": "professional",
+    }
+    handoffs.append(
+        Handoff(
+            from_agent="seo-marche",
+            to_agent="mail-sales",
+            contexte_transmis=sales_payload,
+            raison="Le contexte produit et SEO doit se traduire en prochain pas commercial.",
+        )
+    )
+    sales_run = run_agent("mail-sales", sales_payload)
+    outputs["mail-sales"] = sales_run
+
+    approvals_requis: list[str] = []
+    if any(item["agent"] == "admin-compta" for item in routing):
+        admin_payload = {
+            "client_name": "A verifier",
+            "scope": ", ".join(code_run.sortie["perimetre_mvp"]),
+            "options": ["SEO local initial"],
+            "status": "pre-estimation",
+        }
+        handoffs.append(
+            Handoff(
+                from_agent="mail-sales",
+                to_agent="admin-compta",
+                contexte_transmis=admin_payload,
+                raison="La demande mentionne devis ou estimation et doit etre encadree.",
+            )
+        )
+        admin_run = run_agent("admin-compta", admin_payload)
+        outputs["admin-compta"] = admin_run
+        approvals_requis.append(
+            "Validation humaine avant tout devis final, prix ferme ou delai communique."
+        )
+
+    sales_optimizer = optimize_sales_output(sales_run)
+    approvals_requis.append("Validation humaine avant envoi du brouillon email au prospect.")
+
+    synthese_finale = build_final_synthesis(request, routing, outputs, sales_optimizer)
+    synthese_finale["sales_evaluator_optimizer"] = sales_optimizer
+
+    return OrchestrationRun(
+        demande_initiale=request,
+        routing=routing,
+        agents_appeles=[item["agent"] for item in routing],
+        handoffs=handoffs,
+        sorties_intermediaires=[outputs[item["agent"]] for item in routing],
+        approvals_requis=approvals_requis,
+        synthese_finale=synthese_finale,
+        limites=[
+            "Le routage repose sur des heuristiques locales simples.",
+            "Aucune API externe ni CRM n'est branche.",
+            "La boucle evaluator/optimizer reste reglee a la main.",
         ],
     )
 
@@ -489,6 +804,15 @@ def main() -> int:
     suite_parser.add_argument("--suite-file", required=True)
     suite_parser.add_argument("--output-dir", required=True)
 
+    orchestration_parser = subparsers.add_parser(
+        "run-orchestration",
+        help="Run the Founder OS v1 orchestration for a prospect request",
+    )
+    orchestration_parser.add_argument("--input", help="Prospect request as text")
+    orchestration_parser.add_argument("--input-file", help="Path to a text file")
+    orchestration_parser.add_argument("--output-file", help="Optional markdown trace output path")
+    orchestration_parser.add_argument("--json", action="store_true", help="Output JSON")
+
     args = parser.parse_args()
 
     if args.command == "run-agent":
@@ -510,6 +834,29 @@ def main() -> int:
     if args.command == "run-suite":
         summary = run_suite(ROOT / args.suite_file, ROOT / args.output_dir)
         print(json.dumps(summary, ensure_ascii=True, indent=2))
+        return 0
+
+    if args.command == "run-orchestration":
+        if args.input_file:
+            request = Path(args.input_file).read_text(encoding="utf-8").strip()
+        elif args.input:
+            request = args.input.strip()
+        else:
+            request = sys.stdin.read().strip()
+
+        if not request:
+            raise ValueError("No request provided for orchestration.")
+
+        result = orchestrate_prospect_request(request)
+        if args.output_file:
+            output_path = ROOT / args.output_file
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(orchestration_markdown_trace(result), encoding="utf-8")
+
+        if args.json:
+            print(json.dumps(asdict(result), ensure_ascii=True, indent=2))
+        else:
+            print(orchestration_markdown_trace(result))
         return 0
 
     return 1

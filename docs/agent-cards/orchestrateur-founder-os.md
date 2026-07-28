@@ -2,13 +2,14 @@
 
 ## Mission
 
-Router une demande vers le bon agent metier, imposer les garde-fous et conserver une trace.
+Router une demande vers plusieurs agents metier, imposer les garde-fous, gerer les handoffs et conserver une trace.
 
 ## Problemes resolus
 
 - mauvais agent mobilise
 - validations oubliees
 - preuves d'execution insuffisantes
+- absence de synthese cross-agent
 
 ## Skills principaux
 
@@ -21,19 +22,22 @@ Router une demande vers le bon agent metier, imposer les garde-fous et conserver
 - demande entrante
 - type de tache
 - niveau de risque
+- contexte transmis par les agents precedents
 
 ## Outputs
 
-- agent recommande
-- skill recommande
-- validation requise ou non
-- prochaine action
+- routing multi-agents
+- handoffs
+- approvals requis
+- synthese finale
 
 ## Tools / actions
 
 - routage
+- orchestration locale
 - classification simple
 - journalisation de run
+- evaluator / optimizer simple sur Sales
 
 ## Memoire
 
@@ -49,6 +53,7 @@ Router une demande vers le bon agent metier, imposer les garde-fous et conserver
 - mauvais routage
 - accumulation de logique implicite
 - oubli de preuve
+- handoffs pauvres ou incomplets
 
 ## KPI simple
 

@@ -31,6 +31,9 @@ Le but est de definir clairement :
 - `docs/agent-cards/` : fiches agents metier
 - `docs/agent-simulation.md` : simulation propre day 3
 - `docs/agent-skill-tool-matrix.md` : matrice de gouvernance agents / skills / tools
+- `docs/orchestrateur-founder-os-v1.md` : contrat de l'orchestrateur v1
+- `docs/routing-rules.md` : grille de routing multi-agents
+- `docs/orchestration-setup.md` : setup de l'orchestration v1
 - `scripts/founder_os_agents.py` : runner local multi-agents day 3
 - `evidence/cases/` : suite de cas reproductibles
 - `evidence/screenshots/` : captures et preuves visuelles
@@ -58,6 +61,7 @@ Etat actuel : `day 3 skills and agents`
 - documentation principale redigee
 - deux agents locaux reels documentes
 - un runner local multi-agents ajoute
+- une orchestration prospect v1 ajoutee
 - six skills metier ajoutes
 - six fiches agents ajoutees
 - simulation multi-agents day 3 documentee
@@ -119,6 +123,12 @@ Run day 3 multi-agents :
 python3 scripts/founder_os_agents.py run-suite --suite-file evidence/cases/day-3-agent-suite.json --output-dir evidence/runs
 ```
 
+Run orchestration v1 :
+
+```bash
+python3 scripts/founder_os_agents.py run-orchestration --input "Un artisan veut un site vitrine pour vendre ses prestations et recevoir plus de demandes de devis." --output-file evidence/runs/day-3-orchestration.md --json
+```
+
 ### Verification
 
 La sortie doit contenir au minimum :
@@ -135,11 +145,15 @@ La sortie doit contenir au minimum :
 - configuration Coach : [docs/coach-agent-config.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/coach-agent-config.md>)
 - simulation day 3 : [docs/agent-simulation.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/agent-simulation.md>)
 - matrice : [docs/agent-skill-tool-matrix.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/agent-skill-tool-matrix.md>)
+- orchestrateur v1 : [docs/orchestrateur-founder-os-v1.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/orchestrateur-founder-os-v1.md>)
+- routing : [docs/routing-rules.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/routing-rules.md>)
+- setup orchestration : [docs/orchestration-setup.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/orchestration-setup.md>)
 - runner day 3 : [scripts/founder_os_agents.py](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/scripts/founder_os_agents.py:1)
 - preuve locale de reference : [evidence/runs/day-1-first-agent-local.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-1-first-agent-local.md>)
 - preuve locale Coach : [evidence/runs/day-2-coach-memory.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-2-coach-memory.md>)
 - cas day 3 : [evidence/cases/day-3-agent-suite.json](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/cases/day-3-agent-suite.json:1)
 - preuves day 3 : `evidence/runs/day-3-agent-*.md`
+- preuve orchestration v1 : [evidence/runs/day-3-orchestration.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-3-orchestration.md:1)
 - captures eventuelles : `evidence/screenshots/`
 
 ### Resultat attendu
@@ -149,7 +163,7 @@ Le run doit produire une qualification simple et prudente, sans promesse commerc
 ### Limites
 
 - l'agent repose sur des regles simples, pas sur un raisonnement LLM
-- aucune orchestration multi-agents complete n'est implementee
+- l'orchestration v1 reste locale, deterministe et sans connecteurs reels
 - la couverture des cas depend des heuristiques codees
 
 ## Bonus
