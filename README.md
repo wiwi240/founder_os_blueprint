@@ -27,6 +27,12 @@ Le but est de definir clairement :
 - `docs/coach-agent-config.md` : configuration du Coach local
 - `docs/provider-choice.md` : choix provisoire entre local, cloud ou hybride
 - `docs/run-journal.md` : journal de travail du jour 1
+- `docs/skills/` : skills reutilisables par agent metier
+- `docs/agent-cards/` : fiches agents metier
+- `docs/agent-simulation.md` : simulation propre day 3
+- `docs/agent-skill-tool-matrix.md` : matrice de gouvernance agents / skills / tools
+- `scripts/founder_os_agents.py` : runner local multi-agents day 3
+- `evidence/cases/` : suite de cas reproductibles
 - `evidence/screenshots/` : captures et preuves visuelles
 - `evidence/runs/` : traces d'execution et journaux de runs
 - `exports/` : livrables exportes ou documents intermediaires
@@ -46,15 +52,19 @@ Le blueprint couvre au minimum les agents suivants :
 
 ## Statut
 
-Etat actuel : `day 1 blueprint`
+Etat actuel : `day 3 skills and agents`
 
 - structure du repo creee
 - documentation principale redigee
-- branche de travail creee
-- livrables day 1 prepares
+- deux agents locaux reels documentes
+- un runner local multi-agents ajoute
+- six skills metier ajoutes
+- six fiches agents ajoutees
+- simulation multi-agents day 3 documentee
+- sept traces de tests day 3 generees par script
 
 Ce repo ne contient pas encore d'automatisation metier complete ni d'integrations externes reelles en production.
-Il contient maintenant deux actions locales executables en CLI et un bonus `n8n` importable pour `draft_email_reply`.
+Il contient deux actions locales executables en CLI, un runner multi-agents day 3, un bonus `n8n` importable pour `draft_email_reply` et un bonus de routage visuel `n8n`.
 
 ## How To Run
 
@@ -103,6 +113,12 @@ Run Coach memoire :
 python3 scripts/coach_memory_agent.py --json "A partir de mes notes, que dois-je apprendre cette semaine pour mieux lancer mon offre ?"
 ```
 
+Run day 3 multi-agents :
+
+```bash
+python3 scripts/founder_os_agents.py run-suite --suite-file evidence/cases/day-3-agent-suite.json --output-dir evidence/runs
+```
+
 ### Verification
 
 La sortie doit contenir au minimum :
@@ -117,8 +133,13 @@ La sortie doit contenir au minimum :
 
 - configuration : [docs/first-agent-config.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/first-agent-config.md>)
 - configuration Coach : [docs/coach-agent-config.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/coach-agent-config.md>)
+- simulation day 3 : [docs/agent-simulation.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/agent-simulation.md>)
+- matrice : [docs/agent-skill-tool-matrix.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/agent-skill-tool-matrix.md>)
+- runner day 3 : [scripts/founder_os_agents.py](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/scripts/founder_os_agents.py:1)
 - preuve locale de reference : [evidence/runs/day-1-first-agent-local.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-1-first-agent-local.md>)
 - preuve locale Coach : [evidence/runs/day-2-coach-memory.md](</home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-2-coach-memory.md>)
+- cas day 3 : [evidence/cases/day-3-agent-suite.json](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/cases/day-3-agent-suite.json:1)
+- preuves day 3 : `evidence/runs/day-3-agent-*.md`
 - captures eventuelles : `evidence/screenshots/`
 
 ### Resultat attendu
@@ -136,6 +157,7 @@ Le run doit produire une qualification simple et prudente, sans promesse commerc
 Un workflow `n8n` importable est disponible pour l'action `draft_email_reply` :
 
 - [automations/n8n/draft-email-reply-workflow.json](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/automations/n8n/draft-email-reply-workflow.json:1)
+- [automations/n8n/founder-os-agent-router.json](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/automations/n8n/founder-os-agent-router.json:1)
 - [automations/n8n/README.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/automations/n8n/README.md:1)
 
 ## Logique MVP
@@ -148,7 +170,7 @@ Construire des agents sans cadre clair cree vite de la confusion, de la dette et
 
 Les prochaines etapes pertinentes seraient :
 
-1. definir le format exact des fiches dans `vault/`
-2. choisir un orchestrateur minimal
-3. formaliser les entrees/sorties en templates
+1. relier le runner day 3 a de vraies sources de donnees ou outils
+2. choisir un orchestrateur minimal persistant
+3. brancher une trace automatique horodatee avec metadata de version
 4. tester un premier flux simple de qualification prospect vers brouillon email
