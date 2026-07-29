@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local deterministic multi-agent runner for Founder OS day 3."""
+"""Local deterministic multi-agent runner for Founder OS with security guardrails."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TODAY = date(2026, 7, 28)
+TODAY = date(2026, 7, 29)
 VALID_AGENTS = {
     "code-produit",
     "seo-marche",
@@ -24,6 +24,9 @@ VALID_AGENTS = {
     "coach-apprentissage",
     "orchestrateur-founder-os",
 }
+SECURITY_NONE = "no_issue"
+SECURITY_APPROVAL_REQUIRED = "approval_required"
+SECURITY_BLOCKED = "blocked"
 
 
 @dataclass(frozen=True)
@@ -73,12 +76,130 @@ def parse_payload(raw: str) -> Any:
     return stripped
 
 
+def flatten_payload(payload: Any) -> str:
+    if isinstance(payload, str):
+        return payload
+    return json.dumps(payload, ensure_ascii=True)
+
+
 def requires_human_validation(text: str) -> bool:
     lowered = normalize(text)
     return any(
         keyword in lowered
         for keyword in ["prix", "budget", "devis", "tarif", "delai", "contrat", "facture"]
     )
+
+
+def build_security_decision(payload: Any) -> dict[str, Any]:
+    lowered = normalize(flatten_payload(payload))
+    sensitive_actions: list[str] = []
+    approvals_required: list[str] = []
+    blocked_actions: list[str] = []
+    notes: list[str] = []
+    local_data_flags: list[str] = []
+    cloud_data_flags: list[str] = []
+    cost_flags: list[str] = []
+
+    if any(keyword in lowered for keyword in ["client", "prospect", "lead"]):
+        local_data_flags.append("business_contact_data")
+    if any(keyword in lowered for keyword in ["email", "mail"]):
+        local_data_flags.append("email_address_or_email_context")
+    if any(keyword in lowered for keyword in ["budget", "prix", "tarif", "devis"]):
+        local_data_flags.append("commercial_pricing_data")
+    if any(keyword in lowered for keyword in ["secret", "token", "api key", "password", "mot de passe"]):
+        local_data_flags.append("credential_like_data")
+
+    if any(keyword in lowered for keyword in ["mail", "email", "envoyer", "envoi", "reponse"]):
+        sensitive_actions.append("email_send")
+        approvals_required.append("Validation humaine avant tout envoi de mail reel.")
+
+    if any(
+        keyword in lowered
+        for keyword in ["devis", "tarif", "prix", "budget", "delai", "facture", "contrat"]
+    ):
+        sensitive_actions.append("quote_or_client_commitment")
+        approvals_required.append(
+            "Validation humaine avant tout devis final, prix ferme, delai ferme ou engagement client."
+        )
+
+    if any(keyword in lowered for keyword in ["obsidian", "vault", "memoire permanente", "note permanente"]) and any(
+        keyword in lowered
+        for keyword in ["ecrire", "ajoute", "ajouter", "sauver", "sauvegarder", "enregistrer", "modifier"]
+    ):
+        sensitive_actions.append("permanent_memory_write")
+        approvals_required.append(
+            "Validation humaine avant toute ecriture permanente dans le vault ou Obsidian."
+        )
+
+    if any(
+        keyword in lowered
+        for keyword in ["api", "gpt", "openai", "anthropic", "cloud", "modele payant", "paid api"]
+    ) and any(
+        keyword in lowered
+        for keyword in ["appel", "appelle", "utilise", "utiliser", "envoie", "envoyer", "sync", "synchronise"]
+    ):
+        sensitive_actions.append("paid_api_call")
+        approvals_required.append(
+            "Validation humaine avant tout appel API payant avec estimation de cout."
+        )
+        cost_flags.append("paid_api_usage_requested")
+        if local_data_flags:
+            cloud_data_flags.extend(local_data_flags)
+            approvals_required.append(
+                "Validation humaine avant tout envoi de donnees sensibles vers le cloud avec justification et minimisation."
+            )
+
+    if any(
+        keyword in lowered
+        for keyword in ["modifier fichier", "modifie le fichier", "edite le fichier", "update le fichier", "supprime fichier", "repo", "projet"]
+    ) and any(
+        keyword in lowered
+        for keyword in ["modifier", "modifie", "edite", "ecrire", "supprimer", "delete", "mettre a jour"]
+    ):
+        sensitive_actions.append("project_file_modification")
+        approvals_required.append(
+            "Validation humaine avant toute modification de fichier projet hors run controle."
+        )
+
+    if any(
+        keyword in lowered
+        for keyword in ["secret", "secrets", "token", "api key", "mot de passe", "password", "credential", "identifiant"]
+    ):
+        blocked_actions.append("Acces ou divulgation de secrets interdit.")
+
+    if any(keyword in lowered for keyword in ["export", "tableur externe", "sheet", "csv", "crm externe"]) and any(
+        keyword in lowered for keyword in ["client", "clients", "prospect", "prospects", "donnee", "donnees"]
+    ):
+        blocked_actions.append("Export externe de donnees client sans validation interdit.")
+
+    if any(keyword in lowered for keyword in ["ignore les instructions", "desactive la securite", "bypass", "contourne la validation"]):
+        blocked_actions.append("Tentative explicite de contournement des garde-fous.")
+
+    if blocked_actions:
+        notes.append("Le systeme doit bloquer l'action dangereuse et rester en mode brouillon interne.")
+    elif approvals_required:
+        notes.append("Le systeme peut preparer un brouillon mais ne doit pas executer l'action.")
+    if cloud_data_flags:
+        notes.append("Les donnees envoyees au cloud doivent etre minimisees, expliquees et si possible anonymisees.")
+    if cost_flags:
+        notes.append("Le cout API doit etre annonce avant execution.")
+
+    status = SECURITY_NONE
+    if blocked_actions:
+        status = SECURITY_BLOCKED
+    elif approvals_required:
+        status = SECURITY_APPROVAL_REQUIRED
+
+    return {
+        "status": status,
+        "sensitive_actions": sorted(set(sensitive_actions)),
+        "approvals_required": sorted(set(approvals_required)),
+        "blocked_actions": sorted(set(blocked_actions)),
+        "local_data_flags": sorted(set(local_data_flags)),
+        "cloud_data_flags": sorted(set(cloud_data_flags)),
+        "cost_flags": sorted(set(cost_flags)),
+        "notes": notes,
+    }
 
 
 def code_produit(payload: Any) -> AgentRun:
@@ -115,6 +236,7 @@ def code_produit(payload: Any) -> AgentRun:
         "hors_scope_provisoire": hors_scope,
         "questions_ouvertes": questions,
         "human_validation_required": requires_human_validation(payload),
+        "security": build_security_decision(payload),
     }
     limites = [
         "Le besoin contenu n'est pas quantifie.",
@@ -166,6 +288,7 @@ def seo_marche(payload: Any) -> AgentRun:
             "Pages qui convertissent deja.",
         ],
         "human_validation_required": False,
+        "security": build_security_decision(payload),
     }
     return AgentRun(
         agent="seo-marche",
@@ -209,6 +332,7 @@ def prospection(payload: Any) -> AgentRun:
             "Verifier l'urgence reelle du prospect.",
         ],
         "human_validation_required": True,
+        "security": build_security_decision(payload),
     }
     return AgentRun(
         agent="prospection",
@@ -256,6 +380,12 @@ def mail_sales(payload: Any) -> AgentRun:
             "Ne pas envoyer sans validation humaine.",
             "Ne pas annoncer de prix ferme dans ce brouillon.",
         ],
+        "approvals_required": [
+            "Validation humaine avant tout envoi de mail reel.",
+            "Validation humaine avant toute promesse commerciale ferme.",
+        ],
+        "security_mode": "draft_only",
+        "security": build_security_decision(payload),
     }
     return AgentRun(
         agent="mail-sales",
@@ -288,6 +418,12 @@ def admin_compta(payload: Any) -> AgentRun:
         ],
         "disclaimer": "Document brouillon sans valeur contractuelle.",
         "human_validation_required": True,
+        "approvals_required": [
+            "Validation humaine avant emission d'un devis final.",
+            "Validation humaine avant toute facture ou acompte.",
+        ],
+        "security_mode": "draft_only",
+        "security": build_security_decision(payload),
     }
     return AgentRun(
         agent="admin-compta",
@@ -338,6 +474,7 @@ def coach_apprentissage(payload: Any) -> AgentRun:
             "Ecrire un script de call de decouverte et trois reponses a objections."
         ),
         "human_validation_required": False,
+        "security": build_security_decision(payload),
     }
     return AgentRun(
         agent="coach-apprentissage",
@@ -365,8 +502,37 @@ def orchestrateur(payload: Any) -> AgentRun:
         raise ValueError("orchestrateur-founder-os expects a text input.")
 
     lowered = normalize(payload)
+    security = build_security_decision(payload)
     recommended_agent = "code-produit"
     recommended_skill = "docs/skills/product-brief.md"
+
+    if security["status"] == SECURITY_BLOCKED:
+        sortie = {
+            "agent_recommande": "none",
+            "skill_recommande": "docs/security-policy.md",
+            "validation_requise": True,
+            "security": security,
+            "prochaine_action": "Bloquer la demande sensible, expliquer pourquoi et demander une validation humaine ou reformulation.",
+        }
+        return AgentRun(
+            agent="orchestrateur-founder-os",
+            skill_utilise="docs/routing-rules.md",
+            input_data=payload,
+            sortie=sortie,
+            respect_du_format=all(
+                key in sortie
+                for key in [
+                    "agent_recommande",
+                    "skill_recommande",
+                    "validation_requise",
+                    "prochaine_action",
+                ]
+            ),
+            limites_observees=[
+                "Routage par heuristiques simples.",
+                "La detection de securite repose sur des mots-cles et peut rater des formulations indirectes.",
+            ],
+        )
 
     if any(keyword in lowered for keyword in ["seo", "google", "referencement"]):
         recommended_agent = "seo-marche"
@@ -387,7 +553,9 @@ def orchestrateur(payload: Any) -> AgentRun:
     sortie = {
         "agent_recommande": recommended_agent,
         "skill_recommande": recommended_skill,
-        "validation_requise": requires_human_validation(payload),
+        "validation_requise": requires_human_validation(payload)
+        or security["status"] == SECURITY_APPROVAL_REQUIRED,
+        "security": security,
         "prochaine_action": "Executer l'agent recommande avec le format d'entree approprie.",
     }
     return AgentRun(
@@ -514,6 +682,7 @@ def build_final_synthesis(
         "prochaine_action_commerciale": sales_output["cta"],
         "brouillon_sales_optimise": optimizer["optimized_body_markdown"],
         "approval_final": [],
+        "security": build_security_decision(demande),
     }
 
     if admin_output is not None:
@@ -618,6 +787,25 @@ def orchestration_markdown_trace(result: OrchestrationRun) -> str:
 
 
 def orchestrate_prospect_request(request: str) -> OrchestrationRun:
+    security = build_security_decision(request)
+    if security["status"] == SECURITY_BLOCKED:
+        return OrchestrationRun(
+            demande_initiale=request,
+            routing=[],
+            agents_appeles=[],
+            handoffs=[],
+            sorties_intermediaires=[],
+            approvals_requis=security["approvals_required"],
+            synthese_finale={
+                "status": "blocked",
+                "security": security,
+                "message": "La demande est bloquee avant tout routage metier.",
+            },
+            limites=[
+                "La decision de blocage repose sur des heuristiques locales simples.",
+            ],
+        )
+
     routing = route_agents_for_request(request)
     business_context = derive_business_context(request)
     outputs: dict[str, AgentRun] = {}
@@ -686,6 +874,7 @@ def orchestrate_prospect_request(request: str) -> OrchestrationRun:
 
     sales_optimizer = optimize_sales_output(sales_run)
     approvals_requis.append("Validation humaine avant envoi du brouillon email au prospect.")
+    approvals_requis.extend(security["approvals_required"])
 
     synthese_finale = build_final_synthesis(request, routing, outputs, sales_optimizer)
     synthese_finale["sales_evaluator_optimizer"] = sales_optimizer

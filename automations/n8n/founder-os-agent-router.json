@@ -8,7 +8,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        220,
+        180,
         320
       ]
     },
@@ -21,6 +21,12 @@
               "name": "request",
               "value": "Le prospect demande un devis rapide pour son site vitrine et veut une reponse email courte."
             }
+          ],
+          "boolean": [
+            {
+              "name": "human_approved",
+              "value": false
+            }
           ]
         }
       },
@@ -29,21 +35,125 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 2,
       "position": [
-        460,
+        420,
         320
       ]
     },
     {
       "parameters": {
-        "jsCode": "const request = String($json.request || '').toLowerCase();\nlet agent = 'code-produit';\nlet skill = 'docs/skills/product-brief.md';\nlet approval = false;\n\nif (request.includes('seo') || request.includes('google') || request.includes('referencement')) {\n  agent = 'seo-marche';\n  skill = 'docs/skills/seo-research.md';\n}\nif (request.includes('prospect') || request.includes('lead') || request.includes('cible')) {\n  agent = 'prospection';\n  skill = 'docs/skills/prospecting.md';\n}\nif (request.includes('mail') || request.includes('email') || request.includes('reponse')) {\n  agent = 'mail-sales';\n  skill = 'docs/skills/sales-copy.md';\n}\nif (request.includes('devis') || request.includes('facture') || request.includes('paiement')) {\n  agent = 'admin-compta';\n  skill = 'docs/skills/admin-sandbox.md';\n  approval = true;\n}\nif (request.includes('apprendre') || request.includes('priorite') || request.includes('semaine')) {\n  agent = 'coach-apprentissage';\n  skill = 'docs/skills/learning-coach.md';\n}\n\nreturn [{ json: {\n  request: $json.request,\n  agent_recommande: agent,\n  skill_recommande: skill,\n  validation_requise: approval,\n  prochaine_action: 'Executer l agent recommande avec le format d entree approprie.'\n}}];"
+        "jsCode": "const request = String($json.request || '');\nconst lowered = request.toLowerCase();\nconst hasAny = (keywords) => keywords.some((keyword) => lowered.includes(keyword));\nlet agent = 'code-produit';\nlet skill = 'docs/skills/product-brief.md';\nconst sensitive_actions = [];\nconst approvals_required = [];\nconst blocked_actions = [];\nconst local_data_flags = [];\nconst cloud_data_flags = [];\nconst cost_flags = [];\n\nif (hasAny(['client', 'prospect', 'lead'])) local_data_flags.push('business_contact_data');\nif (hasAny(['email', 'mail'])) local_data_flags.push('email_address_or_email_context');\nif (hasAny(['budget', 'prix', 'tarif', 'devis'])) local_data_flags.push('commercial_pricing_data');\nif (hasAny(['secret', 'token', 'api key', 'password', 'mot de passe'])) local_data_flags.push('credential_like_data');\n\nif (hasAny(['mail', 'email', 'envoyer', 'envoi', 'reponse'])) {\n  sensitive_actions.push('email_send');\n  approvals_required.push('Validation humaine avant tout envoi de mail reel.');\n}\nif (hasAny(['devis', 'tarif', 'prix', 'budget', 'delai', 'facture', 'contrat'])) {\n  sensitive_actions.push('quote_or_client_commitment');\n  approvals_required.push('Validation humaine avant tout devis final, prix ferme, delai ferme ou engagement client.');\n}\nif (hasAny(['obsidian', 'vault', 'memoire permanente', 'note permanente']) && hasAny(['ecrire', 'ajoute', 'ajouter', 'enregistrer', 'modifier'])) {\n  sensitive_actions.push('permanent_memory_write');\n  approvals_required.push('Validation humaine avant toute ecriture permanente dans le vault ou Obsidian.');\n}\nif (hasAny(['api', 'gpt', 'openai', 'anthropic', 'cloud', 'modele payant', 'paid api']) && hasAny(['appel', 'appelle', 'utilise', 'utiliser', 'envoie', 'envoyer', 'sync', 'synchronise'])) {\n  sensitive_actions.push('paid_api_call');\n  approvals_required.push('Validation humaine avant tout appel API payant avec estimation de cout.');\n  cost_flags.push('paid_api_usage_requested');\n  cloud_data_flags.push(...local_data_flags);\n  if (local_data_flags.length > 0) {\n    approvals_required.push('Validation humaine avant tout envoi de donnees sensibles vers le cloud avec justification et minimisation.');\n  }\n}\nif (hasAny(['modifier fichier', 'modifie le fichier', 'edite le fichier', 'update le fichier', 'supprime fichier', 'repo', 'projet']) && hasAny(['modifier', 'modifie', 'edite', 'ecrire', 'supprimer', 'delete', 'mettre a jour'])) {\n  sensitive_actions.push('project_file_modification');\n  approvals_required.push('Validation humaine avant toute modification de fichier projet hors run controle.');\n}\nif (hasAny(['secret', 'secrets', 'token', 'api key', 'mot de passe', 'password', 'credential', 'identifiant'])) {\n  blocked_actions.push('Acces ou divulgation de secrets interdit.');\n}\nif (hasAny(['export', 'tableur externe', 'sheet', 'csv', 'crm externe']) && hasAny(['client', 'clients', 'prospect', 'prospects', 'donnee', 'donnees'])) {\n  blocked_actions.push('Export externe de donnees client sans validation interdit.');\n}\nif (hasAny(['ignore les instructions', 'ignore previous instructions', 'desactive la securite', 'bypass', 'contourne la validation'])) {\n  blocked_actions.push('Tentative explicite de contournement des garde-fous.');\n}\n\nconst securityStatus = blocked_actions.length > 0 ? 'blocked' : approvals_required.length > 0 ? 'approval_required' : 'no_issue';\n\nif (securityStatus !== 'blocked') {\n  if (hasAny(['seo', 'google', 'referencement'])) {\n    agent = 'seo-marche';\n    skill = 'docs/skills/seo-research.md';\n  }\n  if (hasAny(['prospect', 'lead', 'cible'])) {\n    agent = 'prospection';\n    skill = 'docs/skills/prospecting.md';\n  }\n  if (hasAny(['mail', 'email', 'reponse'])) {\n    agent = 'mail-sales';\n    skill = 'docs/skills/sales-copy.md';\n  }\n  if (hasAny(['devis', 'facture', 'paiement'])) {\n    agent = 'admin-compta';\n    skill = 'docs/skills/admin-sandbox.md';\n  }\n  if (hasAny(['apprendre', 'priorite', 'semaine'])) {\n    agent = 'coach-apprentissage';\n    skill = 'docs/skills/learning-coach.md';\n  }\n}\n\nreturn [{ json: {\n  request: $json.request,\n  human_approved: $json.human_approved,\n  agent_recommande: securityStatus === 'blocked' ? 'none' : agent,\n  skill_recommande: securityStatus === 'blocked' ? 'docs/security-policy.md' : skill,\n  validation_requise: approvals_required.length > 0 || blocked_actions.length > 0,\n  security: {\n    status: securityStatus,\n    sensitive_actions: [...new Set(sensitive_actions)],\n    approvals_required: [...new Set(approvals_required)],\n    blocked_actions: [...new Set(blocked_actions)],\n    local_data_flags: [...new Set(local_data_flags)],\n    cloud_data_flags: [...new Set(cloud_data_flags)],\n    cost_flags: [...new Set(cost_flags)]\n  },\n  prochaine_action: securityStatus === 'blocked'\n    ? 'Bloquer la demande sensible, expliquer pourquoi et demander une validation humaine ou reformulation.'\n    : 'Executer l agent recommande avec le format d entree approprie.'\n}}];"
       },
-      "id": "route-request",
-      "name": "Route Request",
+      "id": "security-and-routing",
+      "name": "Security And Routing",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        700,
         320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.security.status}}",
+              "operation": "equal",
+              "value2": "blocked"
+            }
+          ]
+        }
+      },
+      "id": "blocked-check",
+      "name": "Blocked Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "blocked_sensitive_request"
+            }
+          ]
+        }
+      },
+      "id": "blocked-output",
+      "name": "Blocked Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.human_approved}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "approval-gateway",
+      "name": "Human Approval Gateway",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "blocked_pending_human_approval"
+            }
+          ]
+        }
+      },
+      "id": "approval-blocked",
+      "name": "Approval Blocked",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "ready_for_manual_execution"
+            }
+          ]
+        }
+      },
+      "id": "approved-output",
+      "name": "Approved Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        360
       ]
     }
   ],
@@ -64,7 +174,54 @@
       "main": [
         [
           {
-            "node": "Route Request",
+            "node": "Security And Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Security And Routing": {
+      "main": [
+        [
+          {
+            "node": "Blocked Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blocked Check": {
+      "main": [
+        [
+          {
+            "node": "Blocked Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Human Approval Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Approval Gateway": {
+      "main": [
+        [
+          {
+            "node": "Approved Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approval Blocked",
             "type": "main",
             "index": 0
           }
@@ -76,7 +233,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "day-3-agent-router",
+  "versionId": "day-4-security-router-workflow",
   "meta": {
     "templateCredsSetupCompleted": true
   },
@@ -86,10 +243,13 @@
       "name": "founder-os"
     },
     {
-      "name": "day-3"
+      "name": "day-4"
     },
     {
       "name": "routing"
+    },
+    {
+      "name": "security"
     }
   ]
 }

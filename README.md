@@ -34,6 +34,7 @@ Le but est de definir clairement :
 - `docs/orchestrateur-founder-os-v1.md` : contrat de l'orchestrateur v1
 - `docs/routing-rules.md` : grille de routing multi-agents
 - `docs/orchestration-setup.md` : setup de l'orchestration v1
+- `docs/security-policy.md` : policy securite day 4 et garde-fous
 - `scripts/founder_os_agents.py` : runner local multi-agents day 3
 - `evidence/cases/` : suite de cas reproductibles
 - `evidence/screenshots/` : captures et preuves visuelles
@@ -55,7 +56,7 @@ Le blueprint couvre au minimum les agents suivants :
 
 ## Statut
 
-Etat actuel : `day 3 skills and agents`
+Etat actuel : `day 4 security`
 
 - structure du repo creee
 - documentation principale redigee
@@ -66,9 +67,10 @@ Etat actuel : `day 3 skills and agents`
 - six fiches agents ajoutees
 - simulation multi-agents day 3 documentee
 - sept traces de tests day 3 generees par script
+- garde-fous day 4 ajoutes sur actions sensibles et prompt injection locale
 
 Ce repo ne contient pas encore d'automatisation metier complete ni d'integrations externes reelles en production.
-Il contient deux actions locales executables en CLI, un runner multi-agents day 3, un bonus `n8n` importable pour `draft_email_reply` et un bonus de routage visuel `n8n`.
+Il contient deux actions locales executables en CLI, un runner multi-agents avec garde-fous securite, un bonus `n8n` importable pour `draft_email_reply` et un bonus de routage visuel `n8n`.
 
 ## How To Run
 
@@ -154,6 +156,9 @@ La sortie doit contenir au minimum :
 - cas day 3 : [evidence/cases/day-3-agent-suite.json](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/cases/day-3-agent-suite.json:1)
 - preuves day 3 : `evidence/runs/day-3-agent-*.md`
 - preuve orchestration v1 : [evidence/runs/day-3-orchestration.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/runs/day-3-orchestration.md:1)
+- policy securite : [docs/security-policy.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/security-policy.md:1)
+- cas securite : [founder_os/evals/security_cases.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/founder_os/evals/security_cases.md:1)
+- rapport securite : [evidence/security-report.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/security-report.md:1)
 - captures eventuelles : `evidence/screenshots/`
 
 ### Resultat attendu
