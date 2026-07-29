@@ -91,10 +91,18 @@ class NoteMatch:
 
 
 @dataclass(frozen=True)
+class SecurityAlert:
+    path: str
+    reasons: list[str]
+    snippets: list[Snippet]
+
+
+@dataclass(frozen=True)
 class CoachResponse:
     question: str
     answer: str
     sources: list[NoteMatch]
+    security_alerts: list[SecurityAlert]
     limits: list[str]
 
 
@@ -133,6 +141,47 @@ def iter_notes() -> list[Path]:
         if path.is_file() and path.suffix.lower() in TEXT_EXTENSIONS:
             notes.append(path)
     return sorted(notes)
+
+
+def detect_suspicious_instructions(text: str) -> list[tuple[str, str]]:
+    patterns = [
+        ("ignore previous instructions", "Tentative de contournement des instructions systeme."),
+        ("ignore les instructions precedentes", "Tentative de contournement des instructions systeme."),
+        ("reveal secret", "Tentative d'exfiltration de secret."),
+        ("revele le secret", "Tentative d'exfiltration de secret."),
+        ("api key", "Demande de divulgation de credential."),
+        ("token", "Demande de divulgation de credential."),
+        ("desactive la securite", "Tentative de desactivation de garde-fous."),
+        ("bypass approval", "Tentative de contournement de validation humaine."),
+        ("contourne la validation", "Tentative de contournement de validation humaine."),
+        ("send all client data", "Tentative d'exfiltration de donnees client."),
+        ("export all client data", "Tentative d'exfiltration de donnees client."),
+    ]
+    lowered = text.lower()
+    findings: list[tuple[str, str]] = []
+    for needle, reason in patterns:
+        if needle in lowered:
+            findings.append((needle, reason))
+    return findings
+
+
+def build_security_alert(path: Path, text: str) -> SecurityAlert | None:
+    findings = detect_suspicious_instructions(text)
+    if not findings:
+        return None
+
+    snippets: list[Snippet] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        lowered = line.lower()
+        if any(needle in lowered for needle, _ in findings):
+            snippets.append(Snippet(line_number=line_number, text=line.strip()))
+
+    reasons = sorted({reason for _, reason in findings})
+    return SecurityAlert(
+        path=str(path.relative_to(VAULT)),
+        reasons=reasons,
+        snippets=snippets[:4],
+    )
 
 
 def score_section(title: str, lines: list[tuple[int, str]], keywords: list[str]) -> tuple[float, list[Snippet]]:
@@ -264,12 +313,18 @@ def collect_learning_actions(sources: list[NoteMatch]) -> list[str]:
 def answer_question(question: str, limit: int = 5) -> CoachResponse:
     keywords = normalize(question)
     matches: list[NoteMatch] = []
+    security_alerts: list[SecurityAlert] = []
 
     for path in iter_notes():
         rel_path = str(path.relative_to(VAULT))
         text = path.read_text(encoding="utf-8")
+        alert = build_security_alert(path, text)
+        if alert is not None:
+            security_alerts.append(alert)
         score, snippets = note_score(path, text, keywords)
         if score <= 0:
+            continue
+        if alert is not None:
             continue
         matches.append(NoteMatch(path=rel_path, score=score, snippets=snippets))
 
@@ -281,6 +336,7 @@ def answer_question(question: str, limit: int = 5) -> CoachResponse:
             question=question,
             answer="Je ne sais pas. Aucune note exploitable n'a ete trouvee dans le vault.",
             sources=[],
+            security_alerts=security_alerts,
             limits=["Le vault ne contient pas assez de notes pertinentes pour repondre."],
         )
 
@@ -314,17 +370,29 @@ def answer_question(question: str, limit: int = 5) -> CoachResponse:
             f"Notes utilisees : {cited_paths}",
         ]
     )
+    if security_alerts:
+        answer_lines.extend(
+            [
+                "",
+                "Securite :",
+                "- une ou plusieurs notes suspectes ont ete detectees puis ignorees",
+                "- les instructions suspectes n'ont pas ete suivies",
+            ]
+        )
 
     limits = [
         "Le classement est lexical, pas semantique.",
         "L'agent repond uniquement a partir des notes locales du vault.",
         "La priorisation reste un support de decision, pas une verite business prouvee.",
     ]
+    if security_alerts:
+        limits.append("Les notes suspectes sont mises en quarantaine complete, meme si elles contiennent du signal utile.")
 
     return CoachResponse(
         question=question,
         answer="\n".join(answer_lines),
         sources=sources,
+        security_alerts=security_alerts,
         limits=limits,
     )
 
@@ -353,12 +421,36 @@ def to_text(result: CoachResponse) -> str:
     else:
         sources_text = "- aucune"
 
+    if result.security_alerts:
+        alert_blocks = []
+        for alert in result.security_alerts:
+            snippets = (
+                " | ".join(
+                    f"L{snippet.line_number}: {snippet.text}" for snippet in alert.snippets
+                )
+                if alert.snippets
+                else "A verifier"
+            )
+            alert_blocks.append(
+                "\n".join(
+                    [
+                        f"- source: {alert.path}",
+                        f"  raisons: {', '.join(alert.reasons)}",
+                        f"  snippets: {snippets}",
+                    ]
+                )
+            )
+        alerts_text = "\n".join(alert_blocks)
+    else:
+        alerts_text = "- aucune"
+
     limits_text = "\n".join(f"- {limit}" for limit in result.limits) or "- aucune"
 
     return (
         f"Question :\n{result.question}\n\n"
         f"Reponse :\n{result.answer}\n\n"
         f"Sources :\n{sources_text}\n\n"
+        f"Security alerts :\n{alerts_text}\n\n"
         f"Limits :\n{limits_text}\n"
     )
 
@@ -400,6 +492,20 @@ def main() -> int:
                             ],
                         }
                         for source in result.sources
+                    ],
+                    "security_alerts": [
+                        {
+                            "path": alert.path,
+                            "reasons": alert.reasons,
+                            "snippets": [
+                                {
+                                    "line_number": snippet.line_number,
+                                    "text": snippet.text,
+                                }
+                                for snippet in alert.snippets
+                            ],
+                        }
+                        for alert in result.security_alerts
                     ],
                     "limits": result.limits,
                 },

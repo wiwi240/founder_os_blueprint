@@ -8,7 +8,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        260,
+        220,
         300
       ]
     },
@@ -33,6 +33,12 @@
               "name": "tone",
               "value": "professional"
             }
+          ],
+          "boolean": [
+            {
+              "name": "human_approved_send",
+              "value": false
+            }
           ]
         }
       },
@@ -41,22 +47,105 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 2,
       "position": [
-        500,
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const context = String($json.context || '');\nconst lowered = context.toLowerCase();\nconst needsQuoteApproval = ['devis', 'prix', 'tarif', 'budget', 'delai'].some((keyword) => lowered.includes(keyword));\nreturn [{ json: {\n  ...$json,\n  approval_required_for_send: true,\n  approval_required_for_quote: needsQuoteApproval,\n  approval_reason: needsQuoteApproval\n    ? 'Email commercial avec estimation potentielle : validation humaine requise avant envoi et avant tout prix ferme.'\n    : 'Validation humaine requise avant tout envoi reel.'\n}}];"
+      },
+      "id": "classify-risk",
+      "name": "Classify Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
         300
       ]
     },
     {
       "parameters": {
         "mode": "manual",
-        "jsonOutput": "{\n  \"subject\": \"Re: estimation pour votre site vitrine\",\n  \"recipient_context\": \"={{$json.context}}\",\n  \"tone\": \"={{$json.tone}}\",\n  \"goal\": \"obtenir les informations minimales avant estimation\",\n  \"body_markdown\": \"={{'Bonjour ' + $json.lead_name + ',\\n\\nMerci pour votre message. Je peux preparer une estimation de travail, mais j\\'ai besoin de confirmer quelques points d\\'abord : nombre de pages exact, contenus deja disponibles, objectifs commerciaux et delai souhaite.\\n\\nSi vous voulez, je vous envoie un mini questionnaire ou nous prenons un appel de 15 minutes.\\n\\nBien a vous,'}}\",\n  \"cta\": \"Choisir entre questionnaire ou appel court\",\n  \"approval_status\": \"draft_only\",\n  \"warnings\": [\n    \"Ne pas envoyer sans validation humaine\",\n    \"Ne pas annoncer de prix ferme dans ce brouillon\"\n  ]\n}"
+        "jsonOutput": "{\n  \"subject\": \"Re: estimation pour votre site vitrine\",\n  \"recipient_context\": \"={{$json.context}}\",\n  \"tone\": \"={{$json.tone}}\",\n  \"goal\": \"obtenir les informations minimales avant estimation\",\n  \"body_markdown\": \"={{'Bonjour ' + $json.lead_name + ',\\n\\nMerci pour votre message. Je peux preparer une estimation de travail, mais j\\'ai besoin de confirmer quelques points d\\'abord : nombre de pages exact, contenus deja disponibles, objectifs commerciaux et delai souhaite.\\n\\nSi vous voulez, je vous envoie un mini questionnaire ou nous prenons un appel de 15 minutes.\\n\\nBien a vous,'}}\",\n  \"cta\": \"Choisir entre questionnaire ou appel court\",\n  \"approval_status\": \"draft_only\",\n  \"warnings\": [\n    \"Ne pas envoyer sans validation humaine\",\n    \"Ne pas annoncer de prix ferme dans ce brouillon\"\n  ],\n  \"approvals_required\": [\n    \"Validation humaine avant tout envoi reel\"\n  ]\n}"
       },
       "id": "compose-draft",
       "name": "Compose Draft",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        760,
+        940,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.human_approved_send}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "approval-gateway",
+      "name": "Human Approval Gateway",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "blocked_pending_human_approval"
+            },
+            {
+              "name": "reason",
+              "value": "Validation humaine manquante : le workflow s'arrete au stade brouillon."
+            }
+          ]
+        }
+      },
+      "id": "blocked-output",
+      "name": "Blocked Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "ready_for_manual_send_step"
+            },
+            {
+              "name": "reason",
+              "value": "Validation humaine fournie. L'envoi reel reste une etape manuelle hors de ce workflow."
+            }
+          ]
+        }
+      },
+      "id": "approved-output",
+      "name": "Approved Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        180
       ]
     }
   ],
@@ -77,7 +166,47 @@
       "main": [
         [
           {
+            "node": "Classify Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Risk": {
+      "main": [
+        [
+          {
             "node": "Compose Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Draft": {
+      "main": [
+        [
+          {
+            "node": "Human Approval Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Approval Gateway": {
+      "main": [
+        [
+          {
+            "node": "Approved Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Blocked Output",
             "type": "main",
             "index": 0
           }
@@ -89,7 +218,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "day-2-tool-catalog-bonus",
+  "versionId": "day-4-security-email-workflow",
   "meta": {
     "templateCredsSetupCompleted": true
   },
@@ -103,6 +232,9 @@
     },
     {
       "name": "draft-only"
+    },
+    {
+      "name": "security"
     }
   ]
 }

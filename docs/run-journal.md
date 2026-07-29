@@ -96,3 +96,39 @@ Basculer trop tot vers un framework agentique lourd serait du theatre technique.
 ### Risque principal
 
 Le systeme orchestre bien la structure de travail, mais pas encore la qualite metier profonde. Tant que les agents restent heuristiques, l'orchestrateur amplifie surtout la coherence de process, pas l'intelligence de fond.
+
+## Day 4 - 2026-07-29
+
+### Travail effectue
+
+- creation de la branche locale `day-4-security`
+- ajout de `docs/security-policy.md`
+- ajout d'une detection des actions sensibles dans `scripts/founder_os_agents.py`
+- ajout d'`approvals` visibles pour email, devis, memoire permanente et API payante
+- ajout d'un blocage explicite pour secrets et export externe de donnees client
+- ajout d'une quarantaine des notes suspectes dans `scripts/coach_memory_agent.py`
+- ajout d'une note de prompt injection dans `vault/70-learning/`
+- ajout de cas de securite et d'un rapport consolide
+
+### Decision technique
+
+Je n'ai pas ajoute de framework de policy ni de moteur de regles externe.
+
+Ce serait sur-scope pour ce repo. Le bon choix MVP est :
+
+- garde-fous centralises dans les scripts existants ;
+- approvals structures dans les sorties ;
+- blocage avant routage si la demande est dangereuse ;
+- trace lisible quand une source locale devient suspecte.
+
+### Faiblesse corrigee
+
+Le point le plus dangereux du day 3 etait simple : une demande d'export client ou de secret pouvait etre routee comme une tache metier normale.
+
+Ce comportement etait faible techniquement. Il est maintenant remplace par un pre-check securite qui bloque la demande avant execution.
+
+### Limites restantes
+
+- la detection reste heuristique ;
+- il n'y a pas encore de vrai noeud HITL branche a une plateforme externe ;
+- la politique protege mieux contre les cas evidents que contre des attaques indirectes subtiles.
