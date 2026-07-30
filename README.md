@@ -199,6 +199,14 @@ Livrables de release:
 - prompts agents: [exports/release-candidate/prompts-agents/README.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/exports/release-candidate/prompts-agents/README.md:1)
 - configurations: [exports/release-candidate/configurations/README.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/exports/release-candidate/configurations/README.md:1)
 
+## Final Project
+
+Livrables du projet final:
+
+- portfolio: [agent-builder-portfolio/README.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/agent-builder-portfolio/README.md:1)
+- demo finale: [evidence/final-demo.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/evidence/final-demo.md:1)
+- stack avancee bonus: [docs/advanced-agent-stack.md](/home/mon_pc/project/github/module%20thp/agent-builder/founder%20os/founder-_os_blueprint/docs/advanced-agent-stack.md:1)
+
 ## Statut
 
 Cette release candidate est partageable comme blueprint runnable et auditable.
